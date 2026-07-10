@@ -43,6 +43,7 @@ DEVICE_TREE_STRINGS: dict[str, str] = {
     "Radxa CM3": "Radxa CM3 IO Board",
     "Raspberry Pi 3": "Raspberry Pi 3 Model B Plus Rev 1.3",
     "Raspberry Pi Compute Module 3": "Raspberry Pi Compute Module 3 Plus Rev 1.0",
+    "Luckfox Pico Mini": "Luckfox Pico Mini",
 }
 
 

@@ -1,0 +1,243 @@
+# Luckfox Pico Mini (A/B) — Rockchip RV1103.
+# Ultra-low-cost companion / vision node. 64 MB DRAM package; live Linux
+# MemTotal on lab Mini B is ~32 MB after rk_dma_heap_cma=24M and other
+# carve-outs. Full ADOS multi-service graph does not fit; this profile lets
+# detection and install-lite paths recognize the board and gate to tier-1.
+#
+# Live probe: 2026-07-09 via USB CDC-ECM root@172.32.0.93
+#   uname: Linux luckfox 5.10.160 #1 armv7l
+#   model: Luckfox Pico Mini
+#   MemTotal: 32596 kB (~32 MB), MemAvailable ~7 MB with rkipc running
+#   Swap: 512 MB file on /mnt/sdcard/swapfile
+#   NPU: /dev/rknpu + /oem/usr/lib/librknnmrt.so
+#   CSI path: /dev/video11 name=rkisp_mainpath (SC3336 lab)
+name: "Luckfox Pico Mini"
+vendor: "Luckfox"
+soc: "RV1103"
+arch: "armv7l"
+model_patterns:
+  # DT model is exactly "Luckfox Pico Mini" (rv1103g-luckfox-pico-mini.dts).
+  - "Luckfox Pico Mini"
+  - "rv1103g-luckfox-pico-mini"
+default_tier: 1
+
+gpio_pins: []
+# Live image exposed console as ttyFIQ0 and gadget serial as ttyGS0; classic
+# /dev/ttyS* nodes were absent on the 2026-07-09 probe. Keep common Rockchip
+# UART names as install-time hints for alternate images / wiring.
+uart_paths:
+  - /dev/ttyFIQ0
+  - /dev/ttyGS0
+  - /dev/ttyS0
+  - /dev/ttyS3
+  - /dev/ttyS4
+  - /dev/ttyS5
+hw_video_codecs:
+  - h264_enc
+  - h264_dec
+
+board:
+  id: luckfox-pico-mini
+  manufacturer: Luckfox
+  family: Luckfox Pico
+  variants: ["Mini A", "Mini B"]
+  status: lab
+  hostname_lab: luckfox
+  kernel_lab: "5.10.160"
+  notes: >
+    SPI NAND + MicroSD. USB device gadget (CDC-ECM + CDC-ACM + ADB) is the
+    usual host link; no onboard Ethernet/Wi-Fi on Mini. Host lab IP for ECM:
+    static 172.32.0.93 on usb0 (object-tracker S98usb0config).
+
+compute:
+  cores: 1
+  core_type: "ARMv7 Processor rev 5 (Cortex-A7 class)"
+  max_freq_mhz: 1104
+  gpu: null
+  npu_tops: 0.5
+  npu_api: rknn
+  npu_device: /dev/rknpu
+  npu_lib: /oem/usr/lib/librknnmrt.so
+  hw_encoder: ["h264"]
+  hw_decoder: ["h264"]
+  ram_mb: 64
+  ram_usable_kb_lab: 32596
+  ram_available_mb_lab_with_rkipc: 7
+  ram_type: on_package
+  notes: >
+    cmdline includes rk_dma_heap_cma=24M. Stop rkipc / RkLunch before NPU
+    workloads or CMA fights the detector. Prefer C RKNN binaries; permanent
+    Python hot path will not fit.
+
+storage:
+  emmc: false
+  sd_card: true
+  nand: true
+  nand_layout_lab:
+    env: 256K
+    idblock: 256K
+    uboot: 512K
+    boot: 4M
+    oem: 30M
+    userdata: 6M
+    rootfs: 85M
+  rootfs_lab:
+    size: "71.6M"
+    used_pct: 95
+  sd_lab:
+    device: /dev/mmcblk1p1
+    size: "28.5G"
+    mount: /mnt/sdcard
+  swap_lab:
+    path: /mnt/sdcard/swapfile
+    size_mb: 512
+
+buses:
+  uart:
+    - id: fiq_console
+      path: /dev/ttyFIQ0
+      baud: 1500000
+      fc_capable: false
+      notes: "earlycon/console on live image"
+    - id: gadget_acm
+      path: /dev/ttyGS0
+      baud: 115200
+      fc_capable: false
+      notes: "USB gadget CDC-ACM"
+    - id: uart3
+      path: /dev/ttyS3
+      baud: 921600
+      fc_capable: true
+      notes: "Hint only — not present on 2026-07-09 probe image"
+  usb:
+    - id: usb_gadget
+      path: "/dev/bus/usb/*"
+      type: usb2
+      roles: ["device"]
+      notes: "CDC-ECM net + CDC-ACM serial + ADB; no RNDIS in lab images"
+  i2c:
+    - id: i2c0
+      path: /dev/i2c-0
+      speed_hz: 400000
+  spi:
+    - id: sfc
+      path: "spi-nand0"
+      notes: "SPI NAND boot flash (mtdparts on cmdline)"
+
+network:
+  wifi: false
+  ethernet: false
+  bluetooth: false
+  usb_gadget_ecm: true
+  lab_usb0_ip: "172.32.0.93"
+  lab_host_ip: "172.32.0.100"
+
+video:
+  csi_ports: 1
+  max_encode_resolution: "1920x1080"
+  max_encode_fps: 30
+  encoder_api: rkmedia
+  isp: true
+  nav_cameras:
+    csi_count: 1
+    usb_uvc_count: 0
+    recommended_role: nav-csi
+
+# SC3336 lab CSI via rkisp (live node names 2026-07-09).
+cameras:
+  supported:
+    - id: csi-sc3336
+      type: csi
+      sensor: "SC3336"
+      bus: csi
+      orientation: forward
+      overlay_required: false
+      vendor_isp: true
+      modules_required: [rkisp, rkaiq]
+      modes:
+        - {node: /dev/video11, width: 640, height: 360, fps: 30, format: NV12}
+        - {node: /dev/video11, width: 1920, height: 1080, fps: 30, format: NV12}
+      default_mode: "640x360@30"
+      notes: >
+        video11=rkisp_mainpath, video12=rkisp_selfpath,
+        video0/1=stream_cif_mipi_id0/1. Free CMA; stop rkipc before RKNN.
+
+# USB-C is first-class on Mini B (composite gadget CDC-ECM + CDC-ACM). Classic
+# ttyS* may be absent; do not treat pin UART as the only real FC path.
+flight_controller:
+  interfaces:
+    # Device-mode gadget ACM: Mini B presents serial to a USB host (laptop or
+    # FC-as-host). Local node is /dev/ttyGS0; peer sees ttyACM*.
+    - id: usb-gadget-acm
+      type: usb-acm
+      path: /dev/ttyGS0
+      baud: 115200
+      baud_candidates: [921600, 115200, 57600]
+      priority: 5
+    # Device-mode ECM: MAVLink over UDP on usb0 (lab SITL / network peer).
+    - id: udp-sitl-over-ecm
+      type: usb
+      path: null
+      priority: 6
+    # Host-mode: FC enumerates as ACM when Mini B is USB host (OTG).
+    - id: usb-acm-host
+      type: usb-acm
+      path: /dev/ttyACM0
+      baud: 115200
+      baud_candidates: [921600, 115200]
+      priority: 10
+    # Optional TELEM UART if the image/wiring exposes it (often absent).
+    - id: uart-fc
+      type: uart
+      path: /dev/ttyS3
+      baud: 921600
+      baud_candidates: [921600, 576000, 115200]
+      priority: 20
+
+power:
+  typical_watts: 0.5
+  max_watts: 1.5
+  voltage: 5.0
+
+navigation:
+  vio_capable: false
+  rangefinder_ports: []
+
+profiles:
+  tier: lite
+  max_features:
+    - mavlink_proxy
+    - rknn_vision
+    - rest_api_minimal
+  video_capable: false
+  full_ados_capable: false
+  recommended_resolution: "640x360"
+  memory_budget_mb: 12
+  notes: >
+    Live lab (2026-07-09): ~7 MB MemAvailable while rkipc is up; 512 MB swap
+    on SD masks OOM but thrash is real. Tier-1 only: native MAVLink companion
+    + in-process RKNN (object-tracker). Do not expect standard ADOS systemd
+    multi-unit graph. Prefer install-lite / external vision binary.
+
+live_probe:
+  date: "2026-07-09"
+  method: "ssh root@172.32.0.93"
+  model: "Luckfox Pico Mini"
+  compatible: "rockchip,rv1103g-38x38-ipc-v10 rockchip,rv1103"
+  uname: "Linux luckfox 5.10.160 #1 armv7l GNU/Linux"
+  memtotal_kb: 32596
+  cma_total_kb: 24576
+  cma_free_kb: 0
+  # With stock rkipc up:
+  memavailable_kb_with_rkipc: 6800
+  # After RkLunch-stop / kill rkipc (same session):
+  memavailable_kb_without_rkipc: 13904
+  memfree_kb_without_rkipc: 7440
+  cpu_mhz_cur: 1104
+  thermal_mC: 42227
+  rknpu_device: /dev/rknpu
+  rkipc_running_at_first_probe: true
+  rkipc_stopped_for_budget: true
+  video11: rkisp_mainpath
+  usb0: "172.32.0.93"
+  cmdline_cma: "rk_dma_heap_cma=24M"
